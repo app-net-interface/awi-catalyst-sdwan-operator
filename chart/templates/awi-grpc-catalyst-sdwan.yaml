@@ -45,11 +45,19 @@ spec:
     metadata:
       labels:
         app: awi-grpc-catalyst-sdwan
+      {{- if .Values.config.networkingV2Secret }}
+      annotations:
+        awi.app-net-interface.io/networking-v2-secret: {{ .Values.config.networkingV2Secret | quote }}
+      {{- end }}
     spec:
       containers:
       - name: awi-grpc-catalyst-sdwan
         image: {{ .Values.registry.address }}/awi-grpc-catalyst-sdwan:{{ .Values.version }}
         env:
+        {{- if .Values.config.networkingV2Secret }}
+        - name: AWI_V2_CONFIG_FILE
+          value: /root/networking-v2/config.json
+        {{- end }}
         - name: GOOGLE_APPLICATION_CREDENTIALS
           value: /app/gcp-key/gcp-key.json 
         - name: CATALYST_SDWAN_USERNAME
@@ -63,6 +71,11 @@ spec:
               name: catalyst-sdwan-credentials
               key: password
         volumeMounts:
+        {{- if .Values.config.networkingV2Secret }}
+        - name: networking-v2-config
+          mountPath: /root/networking-v2
+          readOnly: true
+        {{- end }}
         - name: config-volume
           mountPath: "/root/config/"
         - name: aws-cred-volume
@@ -72,6 +85,14 @@ spec:
         - name: kube-config-volume
           mountPath: "/root/.kube/"
       volumes:
+      {{- if .Values.config.networkingV2Secret }}
+      - name: networking-v2-config
+        secret:
+          secretName: {{ .Values.config.networkingV2Secret | quote }}
+          items:
+          - key: config.json
+            path: config.json
+      {{- end }}
       - name: config-volume
         configMap:
           name: awi-grpc-catalyst-sdwan-config
